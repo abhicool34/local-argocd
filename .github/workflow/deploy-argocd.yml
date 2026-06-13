@@ -1,0 +1,29 @@
+name: Deploy ArgoCD to Docker Desktop
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'argocd/**'
+      - '.github/workflow/deploy-argocd.yml'
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4 
+
+      - name: Verify Local Cluster Connection
+        run: kubectl cluster-info
+        
+      - name: Render and Apply ArgoCD Manifests
+        working-directory: ./argocd
+        run: |
+          # The --enable-helm flag instructs Kustomize to inflate the chart defined in kustomization.yaml
+          kustomize build --enable-helm . | kubectl apply -f -
+          
+      - name: Wait for ArgoCD Server
+        run: |
+          kubectl wait --for=condition=Available deployment/argocd-server -n argocd --timeout=300s
